@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Futoshiki — a logic puzzle game. Fill every row and column with each number exactly once, obeying the inequality signs between cells. Supports 4×4 to 7×7 grids with Easy, Medium, Hard and Challenging difficulty levels.">
+    <meta property="og:title" content="Futoshiki">
+    <meta property="og:description" content="A logic puzzle game — fill every row and column with each number exactly once while respecting inequality signs. Play free in your browser!">
+    <meta property="og:type" content="website">
+    <meta name="theme-color" content="#4a7fc1">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PHJlY3Qgd2lkdGg9IjMyIiBoZWlnaHQ9IjMyIiByeD0iNSIgZmlsbD0iIzRhN2ZjMSIvPjxwYXRoIGQ9Ik0yMCA4IEwxMiAxNiBMMjAgMjQiIGZpbGw9Im5vbmUiIHN0cm9rZT0id2hpdGUiIHN0cm9rZS13aWR0aD0iMy41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48L3N2Zz4=">
+    <title>Futoshiki</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+    <header>
+        <h1>Futoshiki <span class="version">v1.0</span></h1>
+        <p class="subtitle">Fill every row &amp; column with each number exactly once &mdash; respecting the inequality signs.</p>
+        <p class="hint">Select a square, then type a number &mdash; use Backspace to clear, arrow keys to move.</p>
+        <div id="controls">
+            <label for="diff-select">Difficulty:</label>
+            <select id="diff-select">
+                <option value="easy">Easy</option>
+                <option value="medium" selected>Medium</option>
+                <option value="hard">Hard</option>
+                <option value="challenging">Challenging</option>
+            </select>
+            <label for="size-select">Grid:</label>
+            <select id="size-select">
+                <option value="4" selected>4 &times; 4</option>
+                <option value="5">5 &times; 5</option>
+                <option value="6">6 &times; 6</option>
+                <option value="7">7 &times; 7</option>
+            </select>
+            <button id="new-puzzle-btn">New Puzzle</button>
+            <button id="help-btn" title="How to play">&#x2753; How to Play</button>
+        </div>
+    </header>
+
+    <div id="print-row">
+        <button id="print-btn" title="Print puzzle and answer key">&#x1F5A8; Print Puzzle</button>
+    </div>
+
+    <div id="game-area">
+        <div id="board-wrapper">
+            <svg id="board" role="img" aria-label="Futoshiki board"></svg>
+        </div>
+
+        <div id="numpad"></div>
+
+        <div id="action-row">
+            <button id="notes-btn" title="Toggle notes mode (N)">&#x270F; Notes</button>
+            <button id="undo-btn" title="Undo last move (Ctrl+Z)">&#x21B6; Undo</button>
+            <button id="clear-btn" title="Clear selected cell (Backspace)">&#x232B; Clear</button>
+            <button id="check-btn" title="Highlight errors">&#x2713; Check</button>
+        </div>
+        <div id="action-row-2">
+            <button id="dark-mode-btn" title="Toggle dark mode">&#x1F319; Dark Mode</button>
+        </div>
+        <p id="status-msg" aria-live="polite"></p>
+    </div>
+
+    <!-- Win overlay -->
+    <div id="win-overlay" class="overlay hidden" role="dialog" aria-modal="true" aria-label="Puzzle solved">
+        <div class="overlay-box">
+            <div class="overlay-icon">&#x1F389;</div>
+            <h2>Puzzle Solved!</h2>
+            <p>Excellent work!</p>
+            <button id="play-again-btn">Play Again</button>
+        </div>
+    </div>
+
+    <!-- Generating overlay -->
+    <div id="gen-overlay" class="overlay hidden" role="status" aria-label="Generating puzzle">
+        <div class="overlay-box">
+            <div class="spinner"></div>
+            <p>Generating puzzle&hellip;</p>
+        </div>
+    </div>
+
+    <!-- Rules overlay -->
+    <div id="rules-overlay" class="overlay hidden" role="dialog" aria-modal="true" aria-label="How to play">
+        <div class="overlay-box rules-box">
+            <h2>&#x1F4D6; How to Play</h2>
+
+            <div class="rules-section">
+                <h3>The Goal</h3>
+                <p>Fill in each square so that every <strong>row</strong> and <strong>column</strong> contains each number exactly once. In a 4&times;4 grid use 1&ndash;4, in a 5&times;5 grid use 1&ndash;5, and so on.</p>
+            </div>
+
+            <div class="rules-section">
+                <h3>Inequality Signs</h3>
+                <p>The signs between adjacent squares show which number must be <strong>smaller</strong>. The open (wide) end points toward the <strong>larger</strong> number; the pointed end toward the <strong>smaller</strong> one.</p>
+                <table class="rules-table">
+                    <tr><td>A &lt; B</td><td>A is less than B &mdash; left is smaller</td></tr>
+                    <tr><td>A &gt; B</td><td>A is greater than B &mdash; left is larger</td></tr>
+                    <tr><td>&#x2227; (wedge up)</td><td>Top number is smaller than bottom</td></tr>
+                    <tr><td>&#x2228; (wedge down)</td><td>Bottom number is smaller than top</td></tr>
+                </table>
+            </div>
+
+            <div class="rules-section">
+                <h3>Given Numbers</h3>
+                <p>The <strong>yellow squares</strong> are clues given at the start. They cannot be changed. On <strong>Challenging</strong> difficulty there are no given numbers &mdash; only inequality signs!</p>
+            </div>
+
+            <div class="rules-section">
+                <h3>Controls</h3>
+                <table class="rules-table">
+                    <tr><td>Click a square</td><td>Select it</td></tr>
+                    <tr><td>Type a number</td><td>Fill in the square</td></tr>
+                    <tr><td>Tap numpad button</td><td>Fill in the square (touch-friendly)</td></tr>
+                    <tr><td>Backspace / Delete</td><td>Clear a square</td></tr>
+                    <tr><td>Arrow keys</td><td>Move between squares</td></tr>
+                    <tr><td>Escape</td><td>Deselect</td></tr>
+                    <tr><td>Ctrl+Z / Cmd+Z</td><td>Undo last move</td></tr>
+                    <tr><td>N key</td><td>Toggle notes mode on/off</td></tr>
+                </table>
+            </div>
+
+            <div class="rules-section">
+                <h3>Buttons</h3>
+                <table class="rules-table">
+                    <tr><td>&#x2713; Check</td><td>Highlight conflicts and violated signs</td></tr>
+                    <tr><td>&#x232B; Clear</td><td>Clear the selected square</td></tr>
+                    <tr><td>&#x270F; Notes</td><td>Toggle notes mode &mdash; type candidates in small text</td></tr>
+                    <tr><td>&#x21B6; Undo</td><td>Step back one move at a time</td></tr>
+                    <tr><td>&#x1F319; Dark Mode</td><td>Toggle dark background theme</td></tr>
+                </table>
+            </div>
+
+            <button id="close-rules-btn">Got it!</button>
+        </div>
+    </div>
+
+</div>
+
+<script src="generator.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
