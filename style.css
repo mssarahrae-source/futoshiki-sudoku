@@ -155,6 +155,12 @@ button:active { transform: scale(0.96); }
   filter: drop-shadow(0 0 3px rgba(214,48,48,0.6));
 }
 
+.ineq-sign.satisfied {
+  stroke: #2a9a2a;
+  filter: drop-shadow(0 0 3px rgba(42,154,42,0.5));
+}
+
+
 /* ── SVG square cell elements ─────────────────────────────────────────── */
 .cell-rect {
   fill: #fff;
@@ -199,6 +205,20 @@ button:active { transform: scale(0.96); }
 body.dark-mode .cell-rect.blink {
   fill: #cc3300 !important;
   filter: drop-shadow(0 0 5px rgba(204,51,0,0.8)) !important;
+}
+
+.cell-rect.hint-highlight {
+  fill: #90EE90;
+  stroke: #32CD32;
+  stroke-width: 3;
+  filter: drop-shadow(0 0 8px rgba(50,205,50,0.8));
+  transition: fill 0.3s ease;
+}
+
+body.dark-mode .cell-rect.hint-highlight {
+  fill: #228B22;
+  stroke: #32CD32;
+  filter: drop-shadow(0 0 8px rgba(50,205,50,0.6));
 }
 
 .cell-text {
@@ -308,6 +328,23 @@ body.dark-mode #check-btn {
 }
 body.dark-mode #print-btn:hover,
 body.dark-mode #check-btn:hover { background: #3a7e3a; }
+
+#hint-btn,
+#sound-btn,
+#share-btn {
+  background: #eee;
+  color: #333;
+  border: 2px solid #bbb;
+}
+#hint-btn:hover,
+#sound-btn:hover,
+#share-btn:hover { background: #ddd; }
+
+#sound-btn.muted {
+  color: #999;
+  border-color: #ccc;
+}
+
 
 /* ── Status message ───────────────────────────────────────────────────── */
 #status-msg {
@@ -513,6 +550,11 @@ body.dark-mode .ineq-sign.violated {
   stroke: #ff6666;
   filter: drop-shadow(0 0 3px rgba(255,102,102,0.7));
 }
+body.dark-mode .ineq-sign.satisfied {
+  stroke: #4dc94d;
+  filter: drop-shadow(0 0 3px rgba(77,201,77,0.6));
+}
+
 
 body.dark-mode #size-select,
 body.dark-mode #diff-select {
@@ -530,7 +572,10 @@ body.dark-mode #new-puzzle-btn:hover { background: #3a6aaa; }
 body.dark-mode #help-btn,
 body.dark-mode #notes-btn,
 body.dark-mode #undo-btn,
-body.dark-mode #clear-btn {
+body.dark-mode #clear-btn,
+body.dark-mode #hint-btn,
+body.dark-mode #sound-btn,
+body.dark-mode #share-btn {
   background: #333;
   color: #e8e8e8;
   border-color: #555;
@@ -538,7 +583,10 @@ body.dark-mode #clear-btn {
 body.dark-mode #help-btn:hover,
 body.dark-mode #notes-btn:hover,
 body.dark-mode #undo-btn:hover,
-body.dark-mode #clear-btn:hover { background: #444; }
+body.dark-mode #clear-btn:hover,
+body.dark-mode #hint-btn:hover,
+body.dark-mode #sound-btn:hover,
+body.dark-mode #share-btn:hover { background: #444; }
 
 body.dark-mode #notes-btn.active {
   background: #2a6e3e;
@@ -583,3 +631,35 @@ body.dark-mode #close-rules-btn {
   background: #2a5a9a;
 }
 body.dark-mode #close-rules-btn:hover { background: #3a6aaa; }
+
+
+/* Share modal styles */
+#share-overlay input[type="text"] {
+    width: 100%;
+    padding: 10px;
+    margin: 8px 0;
+    border: 2px solid #ccc;
+    border-radius: 6px;
+    font-family: monospace;
+    font-size: 14px;
+    box-sizing: border-box;
+}
+
+#share-overlay input[type="text"]:focus {
+    border-color: #4a7fc1;
+    outline: none;
+}
+
+.share-hint {
+    margin-top: 16px;
+    font-size: 14px;
+    color: #666;
+}
+
+#copy-code-btn, #load-code-btn {
+    margin-right: 8px;
+    margin-top: 4px;
+}
+
+/* Share modal styles */
+#share-overlay input[type=

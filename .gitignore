@@ -1,3 +1,4 @@
 .a0proj/
 *.zip
 .DS_Store
+test_*.js

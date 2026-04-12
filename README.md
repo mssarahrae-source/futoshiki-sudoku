@@ -1,63 +1,93 @@
-# Futoshiki v1.0
+# Futoshiki v1.1
 
-A browser-based Futoshiki logic puzzle game — no installation required.
+A polished, browser-based Futoshiki puzzle game — no installation required.
 
-## How to Play
+🎮 **Play now:** https://mssarahrae-source.github.io/futoshiki-sudoku/
 
-Fill every row and column with each number exactly once (1–N for an N×N grid),
-obeying the inequality signs (`<` `>` `^` `v`) between adjacent cells.
+---
 
-- The **open end** of a sign points toward the **larger** number
-- The **pointed end** points toward the **smaller** number
-- **Yellow squares** are given clues and cannot be changed
-- On **Challenging** difficulty there are no given numbers — only signs!
+## What is Futoshiki?
+
+Futoshiki is a Japanese logic puzzle. Fill every row and column with each number exactly once, while satisfying all the inequality signs (< and >) between adjacent cells. Every puzzle has exactly one solution.
+
+---
 
 ## Features
 
-- Grid sizes: 4×4, 5×5, 6×6, 7×7
-- Difficulty levels: Easy, Medium, Hard, Challenging
-- Notes / pencil candidate mode
-- Undo (Ctrl+Z)
-- Error checking (highlights conflicts and violated signs)
-- Win celebration animation
-- Print puzzle + answer key (two-page)
-- Dark mode
-- Full keyboard navigation + on-screen numpad
-- Procedurally generated puzzles — every puzzle has a unique solution
-- Web Worker generation keeps the UI responsive
+- **4 grid sizes** — 4×4, 5×5, 6×6, 7×7
+- **4 difficulty levels** — Easy, Medium, Hard, Challenging
+- **No-guessing guarantee** — every puzzle can be solved using pure logical deduction (no trial and error needed)
+- **Unique solution** — every puzzle has exactly one correct answer
+- **Two-level hint system** — first hint highlights the cell; second hint explains exactly why
+- **Constraint-aware explanations** — hints tell you whether row/column rules or inequality signs made the deduction
+- **Green satisfied signs** — inequality signs turn green when both adjacent cells are correctly filled
+- **Notes mode** — pencil in candidate numbers; notes auto-remove when a value is placed in the same row or column
+- **Shareable puzzle codes** — encode any puzzle to a short code and share it with friends
+- **Sound effects** — gentle click, error buzz, and win fanfare (with mute toggle)
+- **Undo** — full move history with notes restoration
+- **Check button** — highlights errors in red
+- **Dark mode** — full theme toggle
+- **Keyboard shortcuts** — see table below
+
+---
 
 ## Keyboard Shortcuts
 
 | Key | Action |
 |-----|--------|
-| 1–N | Fill selected cell |
-| Backspace / Delete | Clear selected cell |
+| `1`–`7` | Enter a number |
+| `Backspace` / `Delete` / `0` | Clear a cell |
 | Arrow keys | Move between cells |
-| Ctrl+Z / Cmd+Z | Undo last move |
-| N | Toggle notes mode |
-| Escape | Deselect cell |
+| `N` | Toggle Notes mode |
+| `H` | Hint (press again for full explanation) |
+| `Z` | Undo |
 
-## Running Locally
+---
 
-Just open `index.html` in any modern browser — no server needed.
+## Difficulty Levels
 
-> Note: Web Workers require a server (e.g. `python3 -m http.server`) for some
-> browsers when loading from `file://`. The game automatically falls back to
-> main-thread generation if Workers are unavailable.
+| Level | Given numbers | Inequality signs | Notes |
+|-------|--------------|-----------------|-------|
+| Easy | Many | Most | Solvable with simple naked singles |
+| Medium | Some | Moderate | Requires hidden singles and constraint chains |
+| Hard | Few | Fewer | Needs careful constraint reasoning |
+| Challenging | None | Enough to deduce all values | Pure constraint solving — no givens! |
 
-## Project Structure
+> **7×7 Challenging** puzzles may take up to 30 seconds to generate.
 
-```
-index.html      — Page structure, overlays, rules modal
-style.css       — All styling including dark mode
-game.js         — Board rendering, interaction, validation, win detection
-generator.js    — Puzzle generator + Web Worker interface
-```
+---
 
-## Technology
+## How to Play
 
-Plain HTML5, CSS3, and vanilla JavaScript — zero dependencies, zero build steps.
+1. Select a grid size and difficulty, then click **New Puzzle**
+2. Click a cell to select it, then type a number
+3. Use the **💡 Hint** button if you get stuck — first press shows *where*, second press shows *why*
+4. Green inequality signs mean that constraint is satisfied; red means there's a conflict
+5. Click **Check** to highlight any errors in red
+6. Complete the grid correctly to win!
+
+---
+
+## Technical Details
+
+- Pure HTML/CSS/JavaScript — no frameworks, no dependencies
+- Puzzle generation runs in a Web Worker so the UI stays responsive
+- Puzzles are verified for unique solutions using a backtracking solver
+- Logical solvability is verified using naked singles, hidden singles, and arc consistency
+
+---
+
+## Files
+
+| File | Description |
+|------|-------------|
+| `index.html` | Game UI and layout |
+| `style.css` | All styles including dark mode |
+| `game.js` | Game logic, rendering, input handling |
+| `generator.js` | Puzzle generation and logical solver (runs as Web Worker) |
+
+---
 
 ## License
 
-MIT License — feel free to use, modify, and distribute.
+MIT — free to use, modify, and share.

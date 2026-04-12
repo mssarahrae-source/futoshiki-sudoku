@@ -15,7 +15,7 @@
 <body>
 <div id="app">
     <header>
-        <h1>Futoshiki <span class="version">v1.0</span></h1>
+        <h1>Futoshiki <span class="version">v1.1</span></h1>
         <p class="subtitle">Fill every row &amp; column with each number exactly once &mdash; respecting the inequality signs.</p>
         <p class="hint">Select a square, then type a number &mdash; use Backspace to clear, arrow keys to move.</p>
         <div id="controls">
@@ -54,9 +54,12 @@
             <button id="undo-btn" title="Undo last move (Ctrl+Z)">&#x21B6; Undo</button>
             <button id="clear-btn" title="Clear selected cell (Backspace)">&#x232B; Clear</button>
             <button id="check-btn" title="Highlight errors">&#x2713; Check</button>
+            <button id="hint-btn" title="Get a hint">&#x1F4A1; Hint</button>
         </div>
         <div id="action-row-2">
             <button id="dark-mode-btn" title="Toggle dark mode">&#x1F319; Dark Mode</button>
+            <button id="sound-btn" title="Toggle sound effects">&#x1F50A; Sound</button>
+            <button id="share-btn" title="Share this puzzle">&#x1F517; Share</button>
         </div>
         <p id="status-msg" aria-live="polite"></p>
     </div>
@@ -134,9 +137,23 @@
         </div>
     </div>
 
-</div>
 
-<script src="generator.js"></script>
-<script src="game.js"></script>
+    <!-- Share overlay -->
+    <div id="share-overlay" class="overlay hidden" role="dialog" aria-modal="true" aria-label="Share puzzle">
+        <div class="overlay-box">
+            <h2>&#x1F517; Share Puzzle</h2>
+            <p>Copy this code to share the puzzle:</p>
+            <input type="text" id="share-code" readonly>
+            <button id="copy-code-btn">Copy Code</button>
+            <p class="share-hint">Or paste a code to load a shared puzzle:</p>
+            <input type="text" id="load-code" placeholder="Paste code here...">
+            <button id="load-code-btn">Load Puzzle</button>
+            <button id="close-share-btn">Close</button>
+        </div>
+    </div>
+    </div>
+
+    <script src="generator.js"></script>
+    <script src="game.js"></script>
 </body>
 </html>

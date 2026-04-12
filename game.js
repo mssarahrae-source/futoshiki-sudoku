@@ -20,6 +20,7 @@ const STATE = {
   notes:     null,
   darkMode:  false,
   celebrationTimers: [],
+  lastHint:  null,   // { idx, hint, grid } — tracks two-level hint state
 };
 
 /* ─── DOM refs ──────────────────────────────────────────────────────────────── */
@@ -180,16 +181,36 @@ function findConflicts(grid) {
 }
 
 function updateSignHighlights(grid) {
-  $svg.querySelectorAll('.ineq-sign').forEach(s => s.classList.remove('violated'));
+  $svg.querySelectorAll('.ineq-sign').forEach(s => {
+    s.classList.remove('violated');
+    s.classList.remove('satisfied');
+  });
   const { N, hCons, vCons } = STATE;
   for (const { r, c, lt } of hCons) {
     const a = grid[r * N + c], b = grid[r * N + c + 1];
-    if (a && b && ((lt && a >= b) || (!lt && a <= b))) { const s = hSignEl(r, c); if (s) s.classList.add('violated'); }
+    if (a && b) {
+      const s = hSignEl(r, c);
+      if (s) s.classList.add((lt && a < b) || (!lt && a > b) ? 'satisfied' : 'violated');
+    }
   }
   for (const { r, c, lt } of vCons) {
     const a = grid[r * N + c], b = grid[(r + 1) * N + c];
-    if (a && b && ((lt && a >= b) || (!lt && a <= b))) { const s = vSignEl(r, c); if (s) s.classList.add('violated'); }
+    if (a && b) {
+      const s = vSignEl(r, c);
+      if (s) s.classList.add((lt && a < b) || (!lt && a > b) ? 'satisfied' : 'violated');
+    }
   }
+}
+
+/* ─── Peer indices helper ────────────────────────────────────────────────────────── */
+function getPeerIndices(idx) {
+  const N = STATE.N;
+  const row = Math.floor(idx / N);
+  const col = idx % N;
+  const peers = [];
+  for (let c = 0; c < N; c++) if (c !== col) peers.push(row * N + c);
+  for (let r = 0; r < N; r++) if (r !== row) peers.push(r * N + col);
+  return peers;
 }
 
 /* ─── Enter / clear value ────────────────────────────────────────────────────────── */
@@ -215,7 +236,19 @@ function enterValue(v) {
     return;
   }
 
-  STATE.history.push({ idx: selected, prev: STATE.userGrid[selected], prevNotes: new Set(STATE.notes[selected]) });
+  // Auto-remove notes: when placing a number, remove it from notes in same row/col
+  const notesChanged = [];
+  if (v > 0) {
+    const peers = getPeerIndices(selected);
+    for (const p of peers) {
+      if (STATE.notes[p].has(v)) {
+        notesChanged.push({ idx: p, prevNotes: new Set(STATE.notes[p]) });
+        STATE.notes[p].delete(v);
+        renderNotes(p);
+      }
+    }
+  }
+  STATE.history.push({ idx: selected, prev: STATE.userGrid[selected], prevNotes: new Set(STATE.notes[selected]), notesChanged });
   STATE.userGrid[selected] = v;
   const txt = textEl(selected);
   if (txt) txt.textContent = v > 0 ? v : '';
@@ -223,26 +256,41 @@ function enterValue(v) {
   renderNotes(selected);
 
   const combined = STATE.userGrid.map((val, i) => val || STATE.givens[i]);
-  if (v > 0 && findConflicts(combined).has(selected)) blinkCell(selected);
+  if (v > 0) {
+    if (findConflicts(combined).has(selected)) { blinkCell(selected); playError(); }
+    else playClick();
+  }
 
   rectEl(selected).classList.remove('error');
+  updateSignHighlights(combined);
   if (STATE.checking) validateBoard(true);
+  if (v > 0) { resetHint(); $status.style.color = ''; }
   checkWin();
 }
-
 function clearCell() { enterValue(0); }
 
 function undoMove() {
   if (!STATE.history.length) { $status.textContent = 'Nothing to undo.'; return; }
-  const { idx, prev, prevNotes } = STATE.history.pop();
+  const { idx, prev, prevNotes, notesChanged } = STATE.history.pop();
   STATE.userGrid[idx] = prev;
   const txt = textEl(idx);
   if (txt) txt.textContent = prev > 0 ? prev : '';
   if (prevNotes !== undefined) { STATE.notes[idx] = prevNotes; renderNotes(idx); }
+  // Restore auto-removed notes from peers
+  if (notesChanged) {
+    for (const { idx: pIdx, prevNotes: pPrevNotes } of notesChanged) {
+      STATE.notes[pIdx] = pPrevNotes;
+      renderNotes(pIdx);
+    }
+  }
   const rect = rectEl(idx);
   if (rect) rect.classList.remove('error');
+  const undoCombined = STATE.userGrid.map((val, i) => val || STATE.givens[i]);
+  updateSignHighlights(undoCombined);
   if (STATE.checking) validateBoard(true);
+  resetHint();
   $status.textContent = '';
+  $status.style.color = '';
   checkWin();
 }
 
@@ -296,6 +344,7 @@ function checkWin() {
 
 /* ─── Win celebration ─────────────────────────────────────────────────────────── */
 function celebrateWin() {
+  playWin();
   const { N } = STATE;
   const isDark = STATE.darkMode;
   const L = isDark ? 30 : 75;
@@ -435,6 +484,7 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape')                                       { deselect();    return; }
   if ((e.ctrlKey || e.metaKey) && e.key === 'z')               { e.preventDefault(); undoMove(); return; }
   if (e.key.toLowerCase() === 'n' && !e.ctrlKey && !e.metaKey) { document.getElementById('notes-btn').click(); return; }
+  if (e.key.toLowerCase() === 'h' && !e.ctrlKey && !e.metaKey) { showHint(); return; }
   if (selected === -1) return;
   const arrows = { ArrowRight:[0,1], ArrowLeft:[0,-1], ArrowDown:[1,0], ArrowUp:[-1,0] };
   if (arrows[e.key]) {
@@ -463,10 +513,12 @@ function applyPuzzle(N, puzzle) {
     history:   [],
     notes:     Array.from({ length: N * N }, () => new Set()),
     notesMode: false,
+    lastHint:  null,
   });
   document.getElementById('notes-btn').classList.remove('active');
   buildBoard();
   buildNumpad();
+  resetHint();
 }
 
 function startNewPuzzle(N, difficulty) {
@@ -551,6 +603,8 @@ document.getElementById('dark-mode-btn').addEventListener('click', () => {
   if (STATE.checking) validateBoard(true);
 });
 
+document.getElementById('sound-btn').addEventListener('click', toggleSound);
+
 document.getElementById('help-btn').addEventListener('click', () =>
   $rulesOverlay.classList.remove('hidden'));
 document.getElementById('close-rules-btn').addEventListener('click', () =>
@@ -564,6 +618,271 @@ document.getElementById('print-btn').addEventListener('click', printPuzzle);
 document.getElementById('check-btn').addEventListener('click', () => {
   STATE.checking = true;
   validateBoard(false);
+});
+
+/* ─── Shareable Puzzle Codes ─────────────────────────────────────────────────────── */
+function encodePuzzle() {
+  const { N, givens, hCons, vCons } = STATE;
+  const data = {
+    v: 1, // version
+    n: N,
+    g: givens,
+    h: hCons.map(c => [c.r, c.c, c.lt ? 1 : 0]),
+    v: vCons.map(c => [c.r, c.c, c.lt ? 1 : 0])
+  };
+  const json = JSON.stringify(data);
+  return btoa(json).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function decodePuzzle(code) {
+  try {
+    // Restore base64 padding and convert URL-safe chars
+    let b64 = code.replace(/-/g, '+').replace(/_/g, '/');
+    while (b64.length % 4) b64 += '=';
+    const json = atob(b64);
+    const data = JSON.parse(json);
+    if (data.v !== 1) throw new Error('Unsupported version');
+    return {
+      N: data.n,
+      givens: data.g,
+      hCons: data.h.map(c => ({ r: c[0], c: c[1], lt: c[2] === 1 })),
+      vCons: data.v.map(c => ({ r: c[0], c: c[1], lt: c[2] === 1 }))
+    };
+  } catch (e) {
+    return null;
+  }
+}
+
+function sharePuzzle() {
+  const code = encodePuzzle();
+  document.getElementById('share-code').value = code;
+  document.getElementById('load-code').value = '';
+  document.getElementById('share-overlay').classList.remove('hidden');
+}
+
+function loadSharedPuzzle() {
+  const code = document.getElementById('load-code').value.trim();
+  if (!code) {
+    $status.textContent = 'Please enter a puzzle code.';
+    return;
+  }
+  const puzzle = decodePuzzle(code);
+  if (!puzzle) {
+    $status.textContent = 'Invalid puzzle code.';
+    return;
+  }
+  document.getElementById('share-overlay').classList.add('hidden');
+  // Load the puzzle
+  STATE.N = puzzle.N;
+  STATE.givens = puzzle.givens;
+  STATE.hCons = puzzle.hCons;
+  STATE.vCons = puzzle.vCons;
+  STATE.solution = null; // We don't have the solution, but that's ok for playing
+  STATE.userGrid = new Array(puzzle.N * puzzle.N).fill(0);
+  STATE.selected = -1;
+  STATE.checking = false;
+  STATE.history = [];
+  STATE.notes = Array.from({ length: puzzle.N * puzzle.N }, () => new Set());
+  document.getElementById('size-select').value = puzzle.N;
+  buildBoard();
+  renderNotes();
+  $status.textContent = 'Puzzle loaded!';
+}
+
+/* --- Sound Effects --------------------------------------------------- */
+const AudioCtx = window.AudioContext || window.webkitAudioContext;
+let audioCtx = null;
+let soundEnabled = true;
+
+function initAudio() {
+  if (!audioCtx) audioCtx = new AudioCtx();
+}
+
+function playClick() {
+  if (!soundEnabled) return;
+  initAudio();
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+  osc.frequency.value = 800;
+  osc.type = 'sine';
+  gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.08);
+  osc.start();
+  osc.stop(audioCtx.currentTime + 0.08);
+}
+
+function playError() {
+  if (!soundEnabled) return;
+  initAudio();
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+  osc.frequency.value = 200;
+  osc.type = 'sawtooth';
+  gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.15);
+  osc.start();
+  osc.stop(audioCtx.currentTime + 0.15);
+}
+
+function playWin() {
+  if (!soundEnabled) return;
+  initAudio();
+  const notes = [523, 659, 784, 1047]; // C5, E5, G5, C6
+  notes.forEach((freq, i) => {
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.frequency.value = freq;
+    osc.type = 'sine';
+    gain.gain.setValueAtTime(0, audioCtx.currentTime + i * 0.12);
+    gain.gain.linearRampToValueAtTime(0.2, audioCtx.currentTime + i * 0.12 + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + i * 0.12 + 0.3);
+    osc.start(audioCtx.currentTime + i * 0.12);
+    osc.stop(audioCtx.currentTime + i * 0.12 + 0.3);
+  });
+}
+
+function toggleSound() {
+  soundEnabled = !soundEnabled;
+  const btn = document.getElementById('sound-btn');
+  btn.textContent = soundEnabled ? 'Sound ON' : 'Sound OFF';
+  btn.classList.toggle('muted', !soundEnabled);
+}
+
+/* --- Hint System ------------------------------------------------------ */
+
+// Reset hint state (call when user makes a move or starts new puzzle)
+function resetHint() {
+  STATE.lastHint = null;
+  const btn = document.getElementById('hint-btn');
+  if (btn) btn.textContent = '\u{1F4A1} Hint';
+}
+
+// Build a detailed explanation of WHY a cell must be a given value
+function buildHintMessage(hint, N, grid, hCons, vCons) {
+  const idx  = hint.idx;
+  const row  = Math.floor(idx / N);
+  const col  = idx % N;
+  const rLbl = row + 1;
+  const cLbl = col + 1;
+  const val  = hint.value;
+
+  if (hint.technique === 'naked-single') {
+    // Values placed in the same row/col
+    const inRow = [], inCol = [];
+    for (let c = 0; c < N; c++) { const v = grid[row * N + c]; if (v && c !== col) inRow.push(v); }
+    for (let r = 0; r < N; r++) { const v = grid[r * N + col]; if (v && r !== row) inCol.push(v); }
+    const usedByPeers = new Set([...inRow, ...inCol]);
+
+    // Candidates remaining after peer elimination alone (before constraints)
+    const rawRemaining = [];
+    for (let v = 1; v <= N; v++) if (!usedByPeers.has(v)) rawRemaining.push(v);
+
+    const usedList = [...usedByPeers].sort((a,b) => a-b).join(', ');
+
+    if (rawRemaining.length === 1) {
+      // Peers alone explain it
+      return `Row ${rLbl}, Col ${cLbl} must be ${val} — the row & column already contain: ${usedList}`;
+    } else {
+      // Constraints did extra work — find which values were ruled out by inequality signs
+      const ruledOut = rawRemaining.filter(v => v !== val);
+      const ruledList = ruledOut.join(', ');
+      const usedMsg = usedList ? `row & column have ${usedList}; ` : '';
+      return `Row ${rLbl}, Col ${cLbl} must be ${val} — ${usedMsg}inequality signs rule out ${ruledList}`;
+    }
+  }
+
+  if (hint.technique === 'hidden-single') {
+    if (hint.reason.includes('row')) {
+      return `Row ${rLbl}, Col ${cLbl} must be ${val} — it's the only cell in row ${rLbl} where ${val} can go (other cells in the row are blocked by their row, column, or inequality signs)`;
+    } else {
+      return `Row ${rLbl}, Col ${cLbl} must be ${val} — it's the only cell in column ${cLbl} where ${val} can go (other cells in the column are blocked by their row, column, or inequality signs)`;
+    }
+  }
+
+  // Fallback
+  return `Row ${rLbl}, Col ${cLbl}: ${hint.reason}`;
+}
+
+function showHint() {
+  const { N, givens, hCons, vCons, userGrid, lastHint } = STATE;
+  const hintBtn = document.getElementById('hint-btn');
+
+  // Build combined grid (givens + user entries)
+  const grid = givens.slice();
+  for (let i = 0; i < grid.length; i++) if (!grid[i] && userGrid[i]) grid[i] = userGrid[i];
+
+  // LEVEL 2: If we already showed a Level 1 hint for this cell, reveal the full explanation
+  if (lastHint && lastHint.idx !== null) {
+    const { idx, hint } = lastHint;
+    selectCell(idx);
+    const rect = $svg.querySelector(`rect[data-idx="${idx}"]`);
+    if (rect) {
+      rect.classList.add('hint-highlight');
+      setTimeout(() => rect.classList.remove('hint-highlight'), 3000);
+    }
+    $status.textContent = '\u{1F4A1} ' + buildHintMessage(hint, N, grid, hCons, vCons);
+    $status.style.color = '#1a7a1a';
+    playClick();
+    return;
+  }
+
+  // LEVEL 1: Find a hint and reveal only the cell, not the value
+  const hint = findHint(N, givens, hCons, vCons, userGrid);
+
+  if (!hint) {
+    $status.textContent = 'No logical hint available — try re-checking for errors first.';
+    $status.style.color = '';
+    playError();
+    return;
+  }
+
+  const idx = hint.idx;
+  STATE.lastHint = { idx, hint };
+
+  // Select the cell (selectCell clears status, so set message after)
+  selectCell(idx);
+
+  // Highlight green
+  const rect = $svg.querySelector(`rect[data-idx="${idx}"]`);
+  if (rect) {
+    rect.classList.add('hint-highlight');
+    setTimeout(() => rect.classList.remove('hint-highlight'), 3000);
+  }
+
+  // Level 1 message — no value revealed
+  const row = Math.floor(idx / N) + 1;
+  const col = (idx % N) + 1;
+  $status.textContent = `\u{1F4A1} A deduction is possible in Row ${row}, Col ${col} — press Hint again for the full explanation.`;
+  $status.style.color = '#1a7a1a';
+
+  // Change button label to Explain
+  if (hintBtn) hintBtn.textContent = '\u{1F4A1} Explain';
+  playClick();
+}
+
+document.getElementById('hint-btn').addEventListener('click', showHint);
+
+
+/* ─── Share event handlers ─────────────────────────────────────────────────────────── */
+document.getElementById('share-btn').addEventListener('click', sharePuzzle);
+
+document.getElementById('copy-code-btn').addEventListener('click', () => {
+  const input = document.getElementById('share-code');
+  input.select();
+  document.execCommand('copy');
+  $status.textContent = 'Code copied to clipboard!';
+});
+
+document.getElementById('load-code-btn').addEventListener('click', loadSharedPuzzle);
+
+document.getElementById('close-share-btn').addEventListener('click', () => {
+  document.getElementById('share-overlay').classList.add('hidden');
 });
 
 /* ─── Bootstrap ─────────────────────────────────────────────────────────────────── */

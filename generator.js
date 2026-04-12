@@ -104,6 +104,229 @@ function solvePuzzle(N, grid, hCons, vCons, maxSols, randVals, maxNodes) {
   return { solutions: sols, count: sols.length, limitHit: hitLimit };
 }
 
+/* --- Human-style Logical Solver -------------------------------------- */
+/**
+ * Logical solver that uses deduction techniques humans would use.
+ * Returns { solved, deductions: [{idx, value, technique, reason}] }
+ * If solved is false, puzzle requires guessing.
+ */
+function solveLogically(N, givens, hCons, vCons, maxIterations) {
+  maxIterations = maxIterations || 200;
+  const total = N * N;
+
+  // Build constraint map
+  const consMap = Array.from({ length: total }, () => []);
+  for (const { r, c, lt } of hCons) {
+    const a = r * N + c, b = r * N + c + 1;
+    consMap[a].push({ other: b, mustBeLess: lt });
+    consMap[b].push({ other: a, mustBeLess: !lt });
+  }
+  for (const { r, c, lt } of vCons) {
+    const a = r * N + c, b = (r + 1) * N + c;
+    consMap[a].push({ other: b, mustBeLess: lt });
+    consMap[b].push({ other: a, mustBeLess: !lt });
+  }
+
+  // Precompute peers (same row or column)
+  const peers = Array.from({ length: total }, (_, idx) => {
+    const row = Math.floor(idx / N), col = idx % N;
+    const p = [];
+    for (let c = 0; c < N; c++) if (c !== col) p.push(row * N + c);
+    for (let r = 0; r < N; r++) if (r !== row) p.push(r * N + col);
+    return p;
+  });
+
+  // Initialize grid and candidates
+  const grid = givens.slice();
+  const candidates = Array.from({ length: total }, (_, idx) => {
+    if (grid[idx] !== 0) return new Set();
+    return new Set(range(N).map(i => i + 1));
+  });
+
+  // Remove candidates based on given values
+  for (let idx = 0; idx < total; idx++) {
+    if (grid[idx] !== 0) {
+      for (const p of peers[idx]) candidates[p].delete(grid[idx]);
+    }
+  }
+
+  const deductions = [];
+
+  // Place a value and propagate to peers
+  function placeValue(idx, val, technique, reason) {
+    grid[idx] = val;
+    candidates[idx].clear();
+    deductions.push({ idx, value: val, technique, reason });
+    for (const p of peers[idx]) candidates[p].delete(val);
+  }
+
+  // Full arc consistency for inequality constraints (both directions)
+  function applyInequalityConstraints() {
+    let changed = false;
+    for (let idx = 0; idx < total; idx++) {
+      for (const { other, mustBeLess } of consMap[idx]) {
+        if (grid[idx] !== 0) {
+          // idx is filled — prune other's candidates
+          const v = grid[idx];
+          for (const w of [...candidates[other]]) {
+            if (mustBeLess ? w <= v : w >= v) { candidates[other].delete(w); changed = true; }
+          }
+        } else if (grid[other] !== 0) {
+          // other is filled — prune idx's candidates
+          const w = grid[other];
+          for (const v of [...candidates[idx]]) {
+            if (mustBeLess ? v >= w : v <= w) { candidates[idx].delete(v); changed = true; }
+          }
+        } else if (candidates[idx].size > 0 && candidates[other].size > 0) {
+          // Both empty — arc consistency:
+          // mustBeLess = (idx < other)
+          //   remove v from idx if v >= max(other)  [no other value could be > v]
+          //   remove w from other if w <= min(idx)   [no idx value could be < w]
+          // !mustBeLess = (idx > other)
+          //   remove v from idx if v <= min(other)   [no other value could be < v]
+          //   remove w from other if w >= max(idx)   [no idx value could be > w]
+          if (mustBeLess) {
+            const otherMax = Math.max(...candidates[other]);
+            for (const v of [...candidates[idx]]) {
+              if (v >= otherMax) { candidates[idx].delete(v); changed = true; }
+            }
+            if (candidates[idx].size > 0) {
+              const idxMin = Math.min(...candidates[idx]);
+              for (const w of [...candidates[other]]) {
+                if (w <= idxMin) { candidates[other].delete(w); changed = true; }
+              }
+            }
+          } else {
+            const otherMin = Math.min(...candidates[other]);
+            for (const v of [...candidates[idx]]) {
+              if (v <= otherMin) { candidates[idx].delete(v); changed = true; }
+            }
+            if (candidates[idx].size > 0) {
+              const idxMax = Math.max(...candidates[idx]);
+              for (const w of [...candidates[other]]) {
+                if (w >= idxMax) { candidates[other].delete(w); changed = true; }
+              }
+            }
+          }
+        }
+      }
+    }
+    return changed;
+  }
+
+  // Naked pairs: if two cells in same row/col share exactly the same 2 candidates,
+  // eliminate those values from all other cells in that row/col
+  function applyNakedPairs() {
+    let changed = false;
+    for (let unit = 0; unit < N; unit++) {
+      for (const unitCells of [
+        range(N).map(c => unit * N + c).filter(i => grid[i] === 0),
+        range(N).map(r => r * N + unit).filter(i => grid[i] === 0)
+      ]) {
+        for (let i = 0; i < unitCells.length; i++) {
+          const a = unitCells[i];
+          if (candidates[a].size !== 2) continue;
+          for (let j = i + 1; j < unitCells.length; j++) {
+            const b = unitCells[j];
+            if (candidates[b].size !== 2) continue;
+            const ca = [...candidates[a]], cb = [...candidates[b]];
+            if (ca[0] === cb[0] && ca[1] === cb[1]) {
+              for (const c of unitCells) {
+                if (c === a || c === b) continue;
+                for (const v of ca) {
+                  if (candidates[c].has(v)) { candidates[c].delete(v); changed = true; }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+    return changed;
+  }
+
+  let iterations = 0;
+  while (iterations < maxIterations) {
+    iterations++;
+    let progress = false;
+
+    // Step 1: Arc consistency for inequality constraints
+    if (applyInequalityConstraints()) progress = true;
+
+    // Step 2: Naked singles (only one candidate left in cell)
+    for (let idx = 0; idx < total; idx++) {
+      if (grid[idx] !== 0) continue;
+      if (candidates[idx].size === 1) {
+        const val = [...candidates[idx]][0];
+        placeValue(idx, val, 'naked-single', `Only candidate in cell`);
+        progress = true;
+      }
+    }
+
+    // Step 3: Hidden singles (value can only go in one place in row/col)
+    for (let val = 1; val <= N; val++) {
+      for (let unit = 0; unit < N; unit++) {
+        // Row
+        const rowCells = [];
+        let inRow = false;
+        for (let c = 0; c < N; c++) {
+          const idx = unit * N + c;
+          if (grid[idx] === val) { inRow = true; break; }
+          if (candidates[idx].has(val)) rowCells.push(idx);
+        }
+        if (!inRow && rowCells.length === 1) {
+          placeValue(rowCells[0], val, 'hidden-single', `Only place for ${val} in row ${unit + 1}`);
+          progress = true;
+        }
+        // Column
+        const colCells = [];
+        let inCol = false;
+        for (let r = 0; r < N; r++) {
+          const idx = r * N + unit;
+          if (grid[idx] === val) { inCol = true; break; }
+          if (candidates[idx].has(val)) colCells.push(idx);
+        }
+        if (!inCol && colCells.length === 1) {
+          placeValue(colCells[0], val, 'hidden-single', `Only place for ${val} in column ${unit + 1}`);
+          progress = true;
+        }
+      }
+    }
+
+    // Step 4: Naked pairs
+    if (applyNakedPairs()) progress = true;
+
+    if (!progress) break;
+  }
+
+  const solved = grid.every(v => v !== 0);
+  return { solved, grid, candidates, deductions };
+}
+
+/**
+ * Find a hint - a cell that can be logically deduced.
+ * Returns { idx, value, technique, reason } or null.
+ */
+function findHint(N, givens, hCons, vCons, userGrid) {
+  // Combine givens and user entries
+  const grid = givens.slice();
+  for (let i = 0; i < grid.length; i++) {
+    if (userGrid[i] !== 0) grid[i] = userGrid[i];
+  }
+  
+  const result = solveLogically(N, grid, hCons, vCons, 1);
+  
+  // Find first deduction for an empty cell
+  for (const d of result.deductions) {
+    if (userGrid[d.idx] === 0 && givens[d.idx] === 0) {
+      return d;
+    }
+  }
+  
+  return null;
+}
+
+
 /* ─── Puzzle generation ──────────────────────────────────────────────────── */
 function tryGeneratePuzzle(N, difficulty) {
   /* 1 ─ Generate a complete random Latin square */
@@ -139,7 +362,7 @@ function tryGeneratePuzzle(N, difficulty) {
   const conTarget  = difficulty === 'easy'        ? Math.floor(totalCons * 0.15) :
                      difficulty === 'medium'      ? Math.floor(totalCons * 0.45) :
                      difficulty === 'hard'        ? Math.floor(totalCons * 0.68) :
-                     /* challenging */               Math.floor(totalCons * 0.60);
+                     /* challenging */               Math.floor(totalCons * 0.35);
 
   /* Node limit for uniqueness checks — higher for challenging */
   const checkNodes = (difficulty === 'challenging') ? 60000 : 12000;
@@ -178,12 +401,16 @@ function tryGeneratePuzzle(N, difficulty) {
     }
   }
 
+  /* 5 ─ Verify puzzle can be solved using logical deduction (no guessing) */
+  const logical = solveLogically(N, givens.slice(), hCons, vCons);
+  if (!logical.solved) return null;  // Reject puzzles that require guessing
+
   return { N, solution, givens, hCons, vCons };
 }
 
 function generatePuzzle(N, difficulty) {
   if (difficulty === undefined) difficulty = 'medium';
-  const MAX_TRIES = difficulty === 'challenging' ? 600 : 300;
+  const MAX_TRIES = difficulty === 'challenging' ? 800 : 300;
   for (let i = 0; i < MAX_TRIES; i++) {
     const p = tryGeneratePuzzle(N, difficulty);
     if (p) return p;
