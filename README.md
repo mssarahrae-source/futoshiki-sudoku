@@ -1,93 +1,118 @@
-# Futoshiki v1.1
+# Futoshiki v1.2
 
-A polished, browser-based Futoshiki puzzle game — no installation required.
+A polished, browser-based Futoshiki Sudoku puzzle game with four grid sizes, four difficulty levels, and a full hint system — no installation required.
 
-🎮 **Play now:** https://mssarahrae-source.github.io/futoshiki-sudoku/
+🎮 **[Play it live on GitHub Pages](https://mssarahrae-source.github.io/futoshiki-sudoku/)**
 
 ---
 
 ## What is Futoshiki?
 
-Futoshiki is a Japanese logic puzzle. Fill every row and column with each number exactly once, while satisfying all the inequality signs (< and >) between adjacent cells. Every puzzle has exactly one solution.
+Futoshiki is a logic puzzle played on an N×N grid. Fill every row and column with the numbers 1–N (no repeats), while satisfying all inequality signs (< >) between adjacent cells. Every puzzle has exactly one solution and can be solved using pure logical deduction — no guessing required.
 
 ---
 
 ## Features
 
-- **4 grid sizes** — 4×4, 5×5, 6×6, 7×7
-- **4 difficulty levels** — Easy, Medium, Hard, Challenging
-- **No-guessing guarantee** — every puzzle can be solved using pure logical deduction (no trial and error needed)
-- **Unique solution** — every puzzle has exactly one correct answer
-- **Two-level hint system** — first hint highlights the cell; second hint explains exactly why
-- **Constraint-aware explanations** — hints tell you whether row/column rules or inequality signs made the deduction
-- **Green satisfied signs** — inequality signs turn green when both adjacent cells are correctly filled
-- **Notes mode** — pencil in candidate numbers; notes auto-remove when a value is placed in the same row or column
-- **Shareable puzzle codes** — encode any puzzle to a short code and share it with friends
-- **Sound effects** — gentle click, error buzz, and win fanfare (with mute toggle)
-- **Undo** — full move history with notes restoration
-- **Check button** — highlights errors in red
-- **Dark mode** — full theme toggle
-- **Keyboard shortcuts** — see table below
+### Puzzle Generation
+- **4 grid sizes:** 4×4, 5×5, 6×6, 7×7
+- **4 difficulty levels:** Easy, Medium, Hard, Challenging
+- **No-guessing guarantee:** Every puzzle is verified to be solvable by pure logic
+- **Unique solution:** Every puzzle has exactly one valid answer
+- **Challenging mode:** No given numbers — solve using inequality signs alone
+- **Smart sign density:** Greedy algorithm keeps only the signs needed for solvability
 
----
+### Hint System
+- **Two-level hints:** First press highlights the cell; second press (Explain) gives the full reasoning
+- **Constraint-aware explanations:** Hints explain when inequality signs eliminate candidates
+- **Green/red signs:** Inequality signs turn green when satisfied, red when violated
+- **Solution-based Check:** Detects any incorrect cell — not just visible conflicts
 
-## Keyboard Shortcuts
-
-| Key | Action |
-|-----|--------|
-| `1`–`7` | Enter a number |
-| `Backspace` / `Delete` / `0` | Clear a cell |
-| Arrow keys | Move between cells |
-| `N` | Toggle Notes mode |
-| `H` | Hint (press again for full explanation) |
-| `Z` | Undo |
-
----
-
-## Difficulty Levels
-
-| Level | Given numbers | Inequality signs | Notes |
-|-------|--------------|-----------------|-------|
-| Easy | Many | Most | Solvable with simple naked singles |
-| Medium | Some | Moderate | Requires hidden singles and constraint chains |
-| Hard | Few | Fewer | Needs careful constraint reasoning |
-| Challenging | None | Enough to deduce all values | Pure constraint solving — no givens! |
-
-> **7×7 Challenging** puzzles may take up to 30 seconds to generate.
+### Quality of Life
+- **Notes mode:** Add pencil-mark candidates to cells; auto-removed when a number is placed
+- **Undo:** Full move history including notes restoration
+- **Share puzzles:** Generate a shareable code to send a puzzle to a friend
+- **Dark mode:** Full theme toggle
+- **Sound effects:** Click, error buzz, and win fanfare (with mute toggle)
+- **Win celebration:** Confetti animation on puzzle completion
 
 ---
 
 ## How to Play
 
-1. Select a grid size and difficulty, then click **New Puzzle**
-2. Click a cell to select it, then type a number
-3. Use the **💡 Hint** button if you get stuck — first press shows *where*, second press shows *why*
-4. Green inequality signs mean that constraint is satisfied; red means there's a conflict
-5. Click **Check** to highlight any errors in red
-6. Complete the grid correctly to win!
+1. Select a cell by clicking it
+2. Press a number key (or tap a number button) to fill it in
+3. Press **0** or **Backspace** to clear a cell
+4. Use **Check** to verify your progress — incorrect cells highlight in red
+5. Use **Hint** (or press **H**) for a two-level logical hint
+6. Solve the puzzle without repeating numbers in any row or column, satisfying all inequality signs
+
+### Keyboard Shortcuts
+
+| Key | Action |
+|-----|--------|
+| `1`–`7` | Enter a number |
+| `0` / `Backspace` | Clear selected cell |
+| `N` | Toggle Notes mode |
+| `H` | Hint / Explain |
+| `Z` / `Ctrl+Z` | Undo |
+| Arrow keys | Move selection |
 
 ---
 
-## Technical Details
+## Difficulty Guide
 
-- Pure HTML/CSS/JavaScript — no frameworks, no dependencies
-- Puzzle generation runs in a Web Worker so the UI stays responsive
-- Puzzles are verified for unique solutions using a backtracking solver
-- Logical solvability is verified using naked singles, hidden singles, and arc consistency
+| Difficulty | Given numbers | Signs shown | Notes |
+|---|---|---|---|
+| Easy | Many | ~23% of possible | Full no-guessing guarantee |
+| Medium | Moderate | ~13% of possible | No-guessing guarantee |
+| Hard | Few | ~7% of possible | No-guessing guarantee |
+| Challenging | None | ~65% of possible | Inequality signs carry all logic |
+
+---
+
+## Technical Stack
+
+- Vanilla HTML / CSS / JavaScript — zero dependencies
+- Puzzle generation runs in a **Web Worker** to keep the UI responsive
+- SVG-based board rendering
+- LocalStorage for preferences (dark mode, sound, size, difficulty)
 
 ---
 
 ## Files
 
-| File | Description |
-|------|-------------|
+| File | Purpose |
+|------|---------|
 | `index.html` | Game UI and layout |
-| `style.css` | All styles including dark mode |
-| `game.js` | Game logic, rendering, input handling |
-| `generator.js` | Puzzle generation and logical solver (runs as Web Worker) |
+| `style.css` | All styling including dark mode |
+| `game.js` | Game logic, hint system, rendering |
+| `generator.js` | Puzzle generation, logical solver, Web Worker |
 
 ---
 
-## License
+## Changelog
 
-MIT — free to use, modify, and share.
+### v1.2
+- Two-level hint system (Hint → Explain)
+- Constraint-aware hint explanations
+- Green/red satisfied/violated inequality signs
+- Check now detects incorrect cells (not just visible conflicts)
+- Reduced sign density using greedy removal algorithm
+- Reorganised buttons into three rows
+- Status/hint message moved above numpad for small screens
+- H keyboard shortcut for Hint
+- Notes mode status message now shown in blue
+
+### v1.1
+- Logical solver with arc consistency and naked pairs
+- No-guessing guarantee on all difficulties including Challenging
+- Hint button with cell highlighting
+- Auto-remove notes when a number is placed
+- Shareable puzzle codes
+- Sound effects
+
+### v1.0
+- Initial release
+- 4 sizes × 4 difficulties
+- Notes mode, Undo, Check, Dark mode

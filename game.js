@@ -315,9 +315,13 @@ function blinkCell(idx) {
 
 /* ─── Validation ──────────────────────────────────────────────────────────────── */
 function validateBoard(silent) {
-  const { N, givens, userGrid } = STATE;
+  const { N, givens, userGrid, solution } = STATE;
   const combined = userGrid.map((v, i) => v || givens[i]);
   const bad = findConflicts(combined);
+  // Also flag cells that don't match the known solution
+  for (let i = 0; i < N * N; i++) {
+    if (userGrid[i] && userGrid[i] !== solution[i]) bad.add(i);
+  }
   for (let i = 0; i < N * N; i++) {
     const r = rectEl(i); if (!r) continue;
     if (bad.has(i)) r.classList.add('error'); else r.classList.remove('error');
@@ -325,8 +329,8 @@ function validateBoard(silent) {
   updateSignHighlights(combined);
   if (!silent) {
     $status.textContent = bad.size
-      ? `${bad.size} conflict${bad.size > 1 ? 's' : ''} found.`
-      : 'No conflicts \u2014 keep going!';
+      ? `${bad.size} incorrect cell${bad.size > 1 ? 's' : ''} found.`
+      : 'No mistakes \u2014 keep going!';
     $status.style.color = bad.size ? '#c0392b' : '#2c7a2c';
   }
 }
@@ -592,6 +596,7 @@ document.getElementById('notes-btn').addEventListener('click', () => {
   STATE.notesMode = !STATE.notesMode;
   document.getElementById('notes-btn').classList.toggle('active', STATE.notesMode);
   $status.textContent = STATE.notesMode ? 'Notes mode \u2014 type to add or remove candidates.' : '';
+  $status.style.color = STATE.notesMode ? '#4a7fc1' : '';
 });
 
 document.getElementById('dark-mode-btn').addEventListener('click', () => {
@@ -858,7 +863,7 @@ function showHint() {
   // Level 1 message — no value revealed
   const row = Math.floor(idx / N) + 1;
   const col = (idx % N) + 1;
-  $status.textContent = `\u{1F4A1} A deduction is possible in Row ${row}, Col ${col} — press Hint again for the full explanation.`;
+  $status.textContent = `\u{1F4A1} A deduction is possible in Row ${row}, Col ${col} — press Explain for the full explanation.`;
   $status.style.color = '#1a7a1a';
 
   // Change button label to Explain

@@ -359,10 +359,18 @@ function tryGeneratePuzzle(N, difficulty) {
                      difficulty === 'hard'        ? Math.floor(totalCells * 0.78) :
                      /* challenging */               totalCells;
 
-  const conTarget  = difficulty === 'easy'        ? Math.floor(totalCons * 0.15) :
-                     difficulty === 'medium'      ? Math.floor(totalCons * 0.45) :
-                     difficulty === 'hard'        ? Math.floor(totalCons * 0.68) :
-                     /* challenging */               Math.floor(totalCons * 0.35);
+  /* How many constraints to remove:
+     We greedily remove signs, checking logical solvability at each step.
+     Floors ensure minimum sign density so puzzles feel like Futoshiki.
+     Challenging uses a fixed 35% removal; its logical check is at step 5. */
+  const minKeepFrac = difficulty === 'easy'        ? 0.22 :  // keep at least 22%
+                      difficulty === 'medium'      ? 0.12 :  // keep at least 12%
+                      difficulty === 'hard'        ? 0.06 :  // keep at least 6%
+                      /* challenging */               0.65;  // keep ~65% (needed for logic)
+  const minKeep    = Math.ceil(totalCons * minKeepFrac);
+  const conTarget  = difficulty === 'challenging'
+    ? Math.floor(totalCons * 0.35)   // fixed removal
+    : totalCons - minKeep;            // greedy up to the floor
 
   /* Node limit for uniqueness checks — higher for challenging */
   const checkNodes = (difficulty === 'challenging') ? 60000 : 12000;
@@ -381,7 +389,9 @@ function tryGeneratePuzzle(N, difficulty) {
   /* For 'challenging', require that ALL cells were successfully removed */
   if (difficulty === 'challenging' && givens.some(v => v !== 0)) return null;
 
-  /* 4 ─ Remove constraints while maintaining unique solvability */
+  /* 4 ─ Remove constraints while maintaining unique solvability.
+     For non-challenging: also verify logical solvability after each removal,
+     so we end up with the minimum number of signs the solver actually needs. */
   let consRemoved = 0;
   const allCons   = shuffle([
     ...allHCons.map(c => ({ ...c, type: 'h' })),
@@ -393,11 +403,23 @@ function tryGeneratePuzzle(N, difficulty) {
     if (con.type === 'h') {
       const newH  = hCons.filter(c => !(c.r === con.r && c.c === con.c));
       const check = solvePuzzle(N, givens.slice(), newH, vCons, 2, false, checkNodes);
-      if (check.count === 1 && !check.limitHit) { hCons = newH; consRemoved++; }
+      if (check.count === 1 && !check.limitHit) {
+        if (difficulty !== 'challenging') {
+          const logical = solveLogically(N, givens.slice(), newH, vCons);
+          if (!logical.solved) continue;  // sign is needed — keep it
+        }
+        hCons = newH; consRemoved++;
+      }
     } else {
       const newV  = vCons.filter(c => !(c.r === con.r && c.c === con.c));
       const check = solvePuzzle(N, givens.slice(), hCons, newV, 2, false, checkNodes);
-      if (check.count === 1 && !check.limitHit) { vCons = newV; consRemoved++; }
+      if (check.count === 1 && !check.limitHit) {
+        if (difficulty !== 'challenging') {
+          const logical = solveLogically(N, givens.slice(), hCons, newV);
+          if (!logical.solved) continue;  // sign is needed — keep it
+        }
+        vCons = newV; consRemoved++;
+      }
     }
   }
 

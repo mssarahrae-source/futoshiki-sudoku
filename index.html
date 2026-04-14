@@ -15,7 +15,7 @@
 <body>
 <div id="app">
     <header>
-        <h1>Futoshiki <span class="version">v1.1</span></h1>
+        <h1>Futoshiki <span class="version">v1.2</span></h1>
         <p class="subtitle">Fill every row &amp; column with each number exactly once &mdash; respecting the inequality signs.</p>
         <p class="hint">Select a square, then type a number &mdash; use Backspace to clear, arrow keys to move.</p>
         <div id="controls">
@@ -47,21 +47,24 @@
             <svg id="board" role="img" aria-label="Futoshiki board"></svg>
         </div>
 
+        <p id="status-msg" aria-live="polite"></p>
+
         <div id="numpad"></div>
 
         <div id="action-row">
             <button id="notes-btn" title="Toggle notes mode (N)">&#x270F; Notes</button>
             <button id="undo-btn" title="Undo last move (Ctrl+Z)">&#x21B6; Undo</button>
             <button id="clear-btn" title="Clear selected cell (Backspace)">&#x232B; Clear</button>
+        </div>
+        <div id="action-row-2">
             <button id="check-btn" title="Highlight errors">&#x2713; Check</button>
             <button id="hint-btn" title="Get a hint">&#x1F4A1; Hint</button>
         </div>
-        <div id="action-row-2">
+        <div id="action-row-3">
             <button id="dark-mode-btn" title="Toggle dark mode">&#x1F319; Dark Mode</button>
             <button id="sound-btn" title="Toggle sound effects">&#x1F50A; Sound</button>
             <button id="share-btn" title="Share this puzzle">&#x1F517; Share</button>
         </div>
-        <p id="status-msg" aria-live="polite"></p>
     </div>
 
     <!-- Win overlay -->
